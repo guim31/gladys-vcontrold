@@ -1,10 +1,8 @@
 // -----------------------------------------------------------------------------
 // Persistence under /data, the only writable volume of the container.
 //
-// Small JSON documents, one file each: the myUplink access token (so a restart
-// does not ask for a new one), the point profile of each heat pump (so the
-// features stay the same from one start to the next) and the alarms already
-// announced (so a restart does not fire the scene trigger again).
+// Small JSON documents, one file each: here `profile.json`, the kind of each
+// extra command (so a device keeps its shape from one start to the next).
 // Writes go through a temporary file and a rename: a container stopped in the
 // middle of a write never leaves a truncated file behind.
 // -----------------------------------------------------------------------------

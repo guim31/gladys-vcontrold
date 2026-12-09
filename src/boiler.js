@@ -91,6 +91,9 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
   let failures = 0;
   let lost = null; // { since, reason } while the link is lost
   let transport = null;
+  /** Incremented by every new configuration: a discovery of an older one applies nothing. */
+  let generation = 0;
+  let discoveringGen = -1;
 
   const config = () => getConfig();
   const language = () => config().language;
@@ -192,15 +195,44 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
     for (const command of commands) {
       const reply = await session.run(command);
       const error = errorOf(reply);
-      if (error) {
-        result.set(command, { error });
-        issues.fail(`read:${command}`, `${command}: ${error}`);
+      result.set(command, error ? { error } : { value: parseValue(reply) });
+    }
+    return result;
+  }
+
+  /**
+   * One line per command that starts or stops failing, only when the boiler
+   * answers at all: a dead Optolink is one problem, logged once by `failed`.
+   */
+  function logReads(result) {
+    const entries = [...result];
+    if (!entries.some(([, entry]) => entry.value)) {
+      return;
+    }
+    for (const [command, entry] of entries) {
+      if (entry.error) {
+        issues.fail(`read:${command}`, `${command}: ${entry.error}`);
       } else {
-        result.set(command, { value: parseValue(reply) });
         issues.ok(`read:${command}`, `${command}: readable again`);
       }
     }
-    return result;
+  }
+
+  /**
+   * Keeps the write commands vcontrold converts with a unit: without one, it
+   * reads the parameter as hexadecimal bytes (`45` would write 0x45 = 69 °C).
+   * `detail` only describes the command, it sends nothing to the boiler.
+   */
+  async function checkSetters(session, roles) {
+    for (const entry of Object.values(roles)) {
+      if (entry.setter) {
+        const detail = await session.run(`detail ${entry.setter}`);
+        if (errorOf(detail) || !/^\s*Unit:/m.test(detail)) {
+          logger.warn(`${entry.setter} has no unit in vito.xml: not written from Gladys`);
+          entry.setter = null;
+        }
+      }
+    }
   }
 
   const profileCommands = () => [
@@ -236,6 +268,7 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
 
   /** The outcome of a reading: all failed is the Optolink, not one command. */
   async function judge(result) {
+    logReads(result);
     const values = [...result.values()];
     if (values.length > 0 && values.every((entry) => entry.error)) {
       await failed(
@@ -249,7 +282,7 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
     return true;
   }
 
-  async function runDiscovery() {
+  async function runDiscovery(gen) {
     const cfg = config();
     if (!isConfigured(cfg)) {
       logger.info('Not configured yet: waiting for the address of vcontrold');
@@ -268,6 +301,7 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
         info = device ?? info;
         const names = new Set(list.map((command) => command.name));
         const chosen = selectCommands(names, cfg);
+        await checkSetters(session, chosen.roles);
         const read = await readAll(session, [
           ...Object.values(chosen.roles).map((entry) => entry.command),
           ...chosen.extras,
@@ -278,8 +312,14 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
       if (!(err instanceof VcontroldError)) {
         throw err;
       }
+      if (gen !== generation) {
+        return false; // a newer configuration is being discovered
+      }
       await failed(REASON.VCONTROLD, messageOf(err), `Discovery failed: ${err.message}`);
       return false;
+    }
+    if (gen !== generation) {
+      return false; // read with an old configuration: the next discovery applies the new one
     }
     available = new Map(commands.map((command) => [command.name, command.description]));
     if (commands.length === 0) {
@@ -317,7 +357,7 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
 
   async function runRefresh() {
     if (!discovered) {
-      return runDiscovery();
+      return boiler.discover();
     }
     if (!isCreated()) {
       logger.debug('The boiler is not in Gladys yet: nothing read');
@@ -364,19 +404,32 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
 
     /** (Re)discovers the boiler and publishes the device. */
     discover() {
-      discovering ??= runDiscovery()
+      const gen = generation;
+      if (discovering && discoveringGen === gen) {
+        return discovering;
+      }
+      // A discovery of an older configuration may still run: this one waits
+      // for it (one session at a time), and the old one applies nothing.
+      const previous = discovering ?? Promise.resolve();
+      discoveringGen = gen;
+      const run = previous
+        .then(() => runDiscovery(gen))
         .catch((err) => {
           logger.error(`Discovery failed: ${err.message}`);
           return false;
         })
         .finally(() => {
-          discovering = null;
+          if (discovering === run) {
+            discovering = null;
+          }
         });
-      return discovering;
+      discovering = run;
+      return run;
     },
 
     /** New configuration: start over. */
     reset() {
+      generation += 1;
       discovered = false;
       lastStatus = null;
       available = null;
@@ -482,9 +535,14 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
         logger.warn(`${role.setter} ${number} refused (${(error ?? reply).trim().slice(0, 120)})`);
         throw new ActionFailure(MESSAGES.writeFailed);
       }
-      logger.info(`${role.setter} ${number}: done`);
-      if (readBack !== null && !errorOf(readBack)) {
-        const result = new Map([[role.command, { value: parseValue(readBack) }]]);
+      const kept = readBack !== null && !errorOf(readBack) ? parseValue(readBack) : null;
+      if (kept && kept.number !== null && Math.round(kept.number) !== number) {
+        logger.warn(`${role.setter} ${number}: the boiler kept ${kept.text}`);
+      } else {
+        logger.info(`${role.setter} ${number}: done`);
+      }
+      if (kept) {
+        const result = new Map([[role.command, { value: kept }]]);
         reading = new Map([...(reading ?? []), ...result]);
         await publishStates(result);
       }

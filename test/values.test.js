@@ -29,6 +29,7 @@ test('the commands list of the real vcontrold', () => {
   // "get: Testabfrage, Adresse eingeben" is a command too.
   assert.ok(commands.some((c) => c.name === 'get'));
   assert.deepEqual(parseCommands(''), []);
+  assert.deepEqual(parseCommands(REAL.errors.unknown), []);
 });
 
 test('the device line', () => {
@@ -42,6 +43,7 @@ test('values: calc units, enumerations, icalc hexadecimal, texts', () => {
     unit: 'Grad Celsius',
     kind: UNIT_KIND.TEMPERATURE,
     text: '26.3 Grad Celsius',
+    decimal: true,
   });
   assert.equal(parseValue(REAL.replies.getTempWWist).number, 0);
   // A unit without entity: "%f %s" leaves a trailing space.
@@ -50,6 +52,7 @@ test('values: calc units, enumerations, icalc hexadecimal, texts', () => {
     unit: '',
     kind: UNIT_KIND.NONE,
     text: '23456',
+    decimal: true,
   });
   assert.equal(parseValue('-12.500000 Grad Celsius\n').number, -12.5);
   assert.equal(parseValue('8123.450195 Stunden\n').kind, UNIT_KIND.HOURS);
@@ -61,8 +64,13 @@ test('values: calc units, enumerations, icalc hexadecimal, texts', () => {
     unit: '',
     kind: UNIT_KIND.NONE,
     text: 'H+WW',
+    decimal: false,
   });
-  assert.equal(parseValue('0A \n').number, null);
+  // icalc prints hexadecimal: %02X, %04X, %08X.
+  assert.equal(parseValue('0A \n').number, 10);
+  assert.equal(parseValue('0012 \n').number, 18);
+  assert.equal(parseValue('0000FFFF \n').number, 65535);
+  assert.equal(parseValue('01 \n').decimal, false);
 });
 
 test('unit kinds', () => {

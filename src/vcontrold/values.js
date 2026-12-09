@@ -29,7 +29,7 @@ export function parseCommands(reply) {
   const seen = new Set();
   for (const line of reply.split('\n')) {
     const match = line.match(/^([A-Za-z][\w-]*):\s?(.*)$/);
-    if (match && !seen.has(match[1])) {
+    if (match && match[1] !== 'ERR' && !seen.has(match[1])) {
       seen.add(match[1]);
       commands.push({ name: match[1], description: match[2].trim() });
     }
@@ -72,8 +72,9 @@ export const formatNumber = (number) => String(Math.round(number * 100) / 100);
 /**
  * One value reply (no `ERR:` in it: the caller checked).
  * @param {string} reply
- * @returns {{ number: number | null, unit: string, kind: string, text: string }}
- *   text: the value as shown to a person (`26.3 Grad Celsius`, `H+WW`)
+ * @returns {{ number: number | null, unit: string, kind: string, text: string, decimal: boolean }}
+ *   text: the value as shown to a person (`26.3 Grad Celsius`, `H+WW`);
+ *   decimal: a `calc` value (`%f`), which may hold decimals even when whole
  */
 export function parseValue(reply) {
   const text = reply
@@ -81,18 +82,29 @@ export function parseValue(reply) {
     .map((line) => line.trim())
     .filter(Boolean)
     .join(' ');
-  const match = text.match(/^(-?\d+(?:\.\d+)?)(?:\s+(.*))?$/);
-  if (!match) {
-    return { number: null, unit: '', kind: UNIT_KIND.NONE, text };
-  }
-  const number = Number(match[1]);
-  const unit = (match[2] ?? '').trim();
-  return {
+  const result = (number, unit, decimal) => ({
     number,
     unit,
     kind: unitKind(unit),
     text: unit ? `${formatNumber(number)} ${unit}` : formatNumber(number),
-  };
+    decimal,
+  });
+  // `calc`: "%f %s", always with a decimal point.
+  const float = text.match(/^(-?\d+\.\d+)(?:\s+(.*))?$/);
+  if (float) {
+    return result(Number(float[1]), (float[2] ?? '').trim(), true);
+  }
+  // `icalc`: "%02X %s", "%04X %s" or "%08X %s", hexadecimal.
+  const hex = text.match(/^([0-9A-F]{2}|[0-9A-F]{4}|[0-9A-F]{8})(?:\s+(.*))?$/);
+  if (hex) {
+    return result(parseInt(hex[1], 16), (hex[2] ?? '').trim(), false);
+  }
+  // An enumeration whose text is a number ("0", "1", "2" of the ReturnStatus).
+  const integer = text.match(/^-?\d+$/);
+  if (integer) {
+    return result(Number(text), '', false);
+  }
+  return { number: null, unit: '', kind: UNIT_KIND.NONE, text, decimal: false };
 }
 
 /** True when a write reply says the boiler took it. */

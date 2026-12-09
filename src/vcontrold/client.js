@@ -113,7 +113,14 @@ export async function withSession({ host, port, timeouts = {}, connect = net.con
     fail(new VcontroldError(ERROR_KIND.CONNECTION, `cannot reach vcontrold at ${where}${code}`));
   });
   socket.on('close', () => {
-    fail(new VcontroldError(ERROR_KIND.CONNECTION, `vcontrold at ${where} closed the connection`));
+    // vcontrold closes after an `ERR:` when a pre-command fails: a command
+    // failure, not a server down.
+    const error = errorOf(buffer);
+    fail(
+      error
+        ? new VcontroldError(ERROR_KIND.COMMAND, `vcontrold closed the session: ${error}`)
+        : new VcontroldError(ERROR_KIND.CONNECTION, `vcontrold at ${where} closed the connection`),
+    );
   });
 
   /** Waits for the next prompt; resolves the text before it. */

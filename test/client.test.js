@@ -100,3 +100,12 @@ test('a command holds one line; a session the server ends fails cleanly', async 
     (err) => err instanceof VcontroldError,
   );
 });
+
+test('vcontrold closing after an ERR: (failed pre-command) is a command failure', async (t) => {
+  const { server, client } = await setup(t);
+  server.state.closing.add('getTempA');
+  await assert.rejects(
+    client.session((session) => session.run('getTempA')),
+    failure(ERROR_KIND.COMMAND),
+  );
+});

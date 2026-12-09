@@ -253,6 +253,13 @@ Celsius`, `23456.000000 ` avec espace final quand l'unité n'a pas d'entité) ; 
 - Appareil unique `boiler:vcontrold` (indépendant de l'adresse), `should_poll: false`, minuteur du conteneur.
   Consignes : `water-heater/target-temperature` (10–60 °C) et `thermostat/target-temperature` (10–30 °C), en lecture
   seule tant que `allow_write` est faux (changer l'option propose « Mettre à jour »).
+- **Écriture sans `<unit>` = paramètre lu en hexadécimal** par vcontrold (`45` → 0x45 = 69 °C) : un setter n'est
+  retenu que si `detail <setter>` (lecture seule) montre une ligne `Unit:`. L'écriture est relue et un écart est
+  journalisé.
+- Si une `precommand` échoue, vcontrold envoie `ERR:` puis **ferme la session sans invite** : erreur de commande, pas
+  serveur en panne.
+- Une panne Optolink fait échouer toutes les commandes : une seule ligne (`link`), pas une par commande.
+- Un changement de config pendant une découverte : compteur de génération, l'ancienne découverte n'applique rien.
 - Les commandes supplémentaires sont typées par leur première réponse ; le type est gardé dans `/data/profile.json`
   pour que l'appareil ne change pas de forme.
 

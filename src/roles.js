@@ -131,7 +131,14 @@ export function classifyExtra(value) {
   if (value.kind === UNIT_KIND.HOURS) {
     return KIND.HOURS;
   }
-  if (value.kind === UNIT_KIND.NONE && Number.isInteger(value.number) && value.number >= 0) {
+  // A `calc` value (`23.000000 `) may hold decimals next time: only an
+  // integer print (enum, icalc) is a counter.
+  if (
+    value.kind === UNIT_KIND.NONE &&
+    !value.decimal &&
+    Number.isInteger(value.number) &&
+    value.number >= 0
+  ) {
     return KIND.COUNTER;
   }
   // "45 %", "620 l/h", "1.4": shown as they read.

@@ -59,6 +59,10 @@ export async function startFakeVcontrold(boiler = kw2Boiler()) {
     failing: new Set(),
     /** Write commands answering `SYNC (NOT OK)`. */
     refusing: new Set(),
+    /** Commands defined without <unit> in the vito.xml (`detail` shows no Unit line). */
+    noUnit: new Set(),
+    /** Commands whose failing pre-command makes vcontrold close the session. */
+    closing: new Set(),
     /** Every session: the lines received, in order. */
     sessions: [],
     open: 0,
@@ -79,6 +83,16 @@ export async function startFakeVcontrold(boiler = kw2Boiler()) {
     }
     if (line === 'version') {
       return REAL.version;
+    }
+    if (command === 'detail') {
+      // As vcontrold.c prints it: the send line, then the unit block if any.
+      if (!state.boiler.commands[parameter]) {
+        return `ERR: command ${parameter} unknown\n`;
+      }
+      const unit = state.noUnit.has(parameter)
+        ? ''
+        : '\tUnit: Temperatur 1Byte ganzzahlig (UTI)\n\t  Type: uchar\n';
+      return `${parameter}: SEND 41 05 00 01 63 00 01\n${unit}`;
     }
     const known = state.boiler.commands[command];
     if (!known) {
@@ -137,6 +151,11 @@ export async function startFakeVcontrold(boiler = kw2Boiler()) {
         lines.push(line);
         if (line.startsWith('quit')) {
           socket.end(REAL.quit);
+          return;
+        }
+        if (state.closing.has(line.split(' ')[0])) {
+          // vcontrold.c: a failed pre-command sends ERR: and breaks the loop.
+          socket.end(REAL.errors.readTimeout);
           return;
         }
         // vcontrold answers a few milliseconds later (the Optolink round trip).

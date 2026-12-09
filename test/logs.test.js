@@ -76,3 +76,20 @@ test('one command failing every cycle: one warning only', async (t) => {
   assert.equal(loud.length, 1, loud.join('\n'));
   assert.match(loud[0], /getTempKist: <RECV: read timeout/);
 });
+
+test('the Optolink down: one warning for the link, not one per command', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.close());
+  await addBoiler(world);
+  const lines = await captureLogs(t, async () => {
+    world.vcontrold.optolinkDown = true;
+    for (let i = 0; i < 3; i += 1) {
+      await cycle(world);
+    }
+    world.vcontrold.optolinkDown = false;
+    await cycle(world);
+  });
+  const loud = atLeastInfo(lines);
+  assert.equal(loud.length, 3, loud.join('\n'));
+  assert.match(loud[0], /no command reads the boiler/);
+});

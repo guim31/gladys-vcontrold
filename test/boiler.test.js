@@ -310,3 +310,41 @@ test('a new configuration starts over: new discovery, the new language for new n
   assert.equal(w.vcontrold.sessions.length, 2);
   w.clock.advance(MINUTE);
 });
+
+test('a configuration changed while a discovery runs is applied, not lost', async (t) => {
+  const w = await world(t, { connect: false });
+  await w.gladys.connect();
+  // The first discovery is still in its session when the user saves.
+  const first = w.boiler.discover();
+  w.boiler.reset();
+  const config = { ...w.config, default_commands: false, extra_commands: 'getTempAbgas' };
+  await w.fake.configUpdated(config);
+  await first;
+  assert.deepEqual(
+    device(w).features.map((f) => f.external_id.split(':').at(-1)),
+    ['cmd_getTempAbgas'],
+  );
+  assert.equal(w.vcontrold.maxOpen, 1);
+});
+
+test('a write command without unit in vito.xml is never sent', async (t) => {
+  const w = await world(t, { config: { allow_write: true }, connect: false });
+  w.vcontrold.noUnit.add('setTempWWsoll');
+  await w.gladys.connect();
+  await addBoiler(w);
+  assert.equal(featureOf(w, 'hot_water_setpoint').read_only, true);
+  assert.equal(featureOf(w, 'room_setpoint').read_only, false);
+  const ack = await w.fake.setValue(device(w), featureOf(w, 'hot_water_setpoint'), 45);
+  assert.equal(ack.error, MESSAGES.readOnly.fr);
+  assert.ok(!w.server.commandsSent().some((line) => line.startsWith('setTempWWsoll')));
+});
+
+test('an extra command printed with decimals stays a text, even when whole', async (t) => {
+  const w = await world(t, {
+    config: { default_commands: false, extra_commands: 'getVolStrom' },
+    connect: false,
+  });
+  w.vcontrold.boiler.commands.getVolStrom[1] = calc(23);
+  await w.gladys.connect();
+  assert.equal(featureOf(w, 'cmd_getVolStrom').type, 'text');
+});
