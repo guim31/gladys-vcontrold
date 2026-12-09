@@ -30,6 +30,14 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores one file under `/data`: `profile.json`, the kind
+(temperature, hours, counter, text) of each extra command. It handles no
+password, token or account. It opens TCP connections to the vcontrold server
+the user configured, on the local network, and nowhere else; vcontrold itself
+has no authentication, so the integration only ever sends read commands and,
+when the user allows it, the two setpoint writes, within fixed bounds. The
+commands of vcontrold itself (`reload`, `raw`…) are never sent.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+vcontrold, and the boiler.

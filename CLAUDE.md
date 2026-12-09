@@ -31,16 +31,22 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (src/app.js registers the handlers before connect())
+src/app.js                        handlers: discovery, onSetValue, actions, scene action, widget, lifecycle
+src/boiler.js                     discovery, refresh cycle, setpoint writes, triggers, actions
+src/poller.js                     the container's own refresh timer (should_poll: false)
+src/devices.js                    boiler -> Gladys device, features, states (pure)
+src/roles.js                      role catalog: which vcontrold command plays which role
+src/widgets.js                    "boiler" dashboard widget (pure builders)
+src/vcontrold/client.js           vcontrold TCP protocol: prompt, ERR:, quit; one session at a time
+src/vcontrold/values.js           parsing: `commands`, `device`, values (%f %s, enums, icalc hex)
+src/i18n.js                       every user-facing text, en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+src/store.js                      JSON file under /data (kinds of the extra commands)
+gladys-assistant-integration.json manifest: config_schema, actions, scene triggers/action, widget
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (same sections)
+test/                             node --test, SDK fake Gladys + test/helpers/fakeVcontrold.js (127.0.0.1)
+test/fixtures/vcontrold/          replies captured from the real vcontrold + vsim (P300)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,10 +84,12 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** exists in English, French, German and Spanish: action
+  messages, manifest texts, feature names, widget, and `docs/{en,fr,de,es}.md`
+  with the same sections. `test/i18n.test.js` enforces it.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
-  in English. Tests never touch the network.
+  in English. Tests never touch the network beyond 127.0.0.1 (the fake
+  vcontrold).
 
 ---
 
@@ -222,6 +230,38 @@ code de ce dépôt. Compléter ce fichier quand un nouveau piège est découvert
 - Les filtres de scène ne font qu'égalité et appartenance : un seuil reste le travail d'un capteur.
 - **Les clés de widgets, de déclencheurs et d'actions sont figées une fois publiées.**
 - `gladys_version` `>=5.1.0` dès qu'il y a widgets, déclencheurs ou actions de scène.
+
+## Intégration vcontrold (Viessmann Optolink)
+
+- **Protocole** (lu dans `vcontrold.c`, `unit.c`, `prompt.h` d'openv/vcontrold) : invite `vctrld>` **sans saut de
+  ligne**, une commande par ligne, réponse jusqu'à l'invite suivante. Valeur `calc` : `%f %s` (`26.299999 Grad
+Celsius`, `23456.000000 ` avec espace final quand l'unité n'a pas d'entité) ; `icalc` : **hexadécimal** (`%02X`,
+  `01 `) ; enum : son texte ; écriture : `OK` (enum SR), `SYNC (NOT OK)` sinon. Tout échec : lignes `ERR:` (plusieurs
+  lignes possibles, `errMsg` accumulé). `quit` répond `good bye!` et ferme.
+- **vcontrold ouvre l'Optolink à la première commande d'une session et le garde (sémaphore) jusqu'à `quit`** : une
+  session courte par cycle, fermée et attendue (`close`) avant la suivante, jamais deux à la fois (file dans
+  `client.js`).
+- **Commandes internes de vcontrold reconnues par préfixe** (`strstr(line, "raw") == line`) : `help`, `quit`,
+  `debug`, `unit`, `reload`, `raw`, `close`, `commands`, `protocol`, `device`, `version`, `detail`. Jamais envoyées
+  comme commande de lecture (`isReadCommand`), ni les `set…`.
+- `commands` ne liste que les commandes qui ont une adresse **pour l'ID d'appareil configuré** ; `device` donne
+  `VScotHO1 (ID=20CB) (Protocol=P300)`.
+- **Test réel** : vcontrold se compile (Debian, cmake, libxml2) avec `-DVSIM=ON` ; `vsim` (port 6578) simule une
+  chaudière P300 qui ne répond qu'à quelques adresses (0800 → 26,3 °C, 5525, 0804 → 0). Une commande hors de sa table
+  le laisse avec des octets en trop : toutes les lectures suivantes échouent (« read timeout ») jusqu'au redémarrage.
+  Pratique pour voir la vraie sortie d'échec Optolink, pas pour un test long.
+- Appareil unique `boiler:vcontrold` (indépendant de l'adresse), `should_poll: false`, minuteur du conteneur.
+  Consignes : `water-heater/target-temperature` (10–60 °C) et `thermostat/target-temperature` (10–30 °C), en lecture
+  seule tant que `allow_write` est faux (changer l'option propose « Mettre à jour »).
+- **Écriture sans `<unit>` = paramètre lu en hexadécimal** par vcontrold (`45` → 0x45 = 69 °C) : un setter n'est
+  retenu que si `detail <setter>` (lecture seule) montre une ligne `Unit:`. L'écriture est relue et un écart est
+  journalisé.
+- Si une `precommand` échoue, vcontrold envoie `ERR:` puis **ferme la session sans invite** : erreur de commande, pas
+  serveur en panne.
+- Une panne Optolink fait échouer toutes les commandes : une seule ligne (`link`), pas une par commande.
+- Un changement de config pendant une découverte : compteur de génération, l'ancienne découverte n'applique rien.
+- Les commandes supplémentaires sont typées par leur première réponse ; le type est gardé dans `/data/profile.json`
+  pour que l'appareil ne change pas de forme.
 
 ## Store
 

@@ -1,77 +1,113 @@
+// -----------------------------------------------------------------------------
+// The "Boiler" widget: within the core budget, bound to features that exist,
+// the hot water buttons only when writing is allowed, refusals in red.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { MESSAGES } from '../src/i18n.js';
+import { addBoiler, createWorld, device, featureId } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+async function world(t, config) {
+  const w = await createWorld({ config });
+  t.after(() => w.close());
+  await addBoiler(w);
+  return w;
+}
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+const show = (w, settings = {}, language = 'fr') =>
+  w.fake.widgetGet('boiler', {
+    settings: { device: device(w).external_id, ...settings },
+    language,
+  });
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
+const budget = (content) => {
+  assert.ok(content.components.length <= 8);
+  assert.ok(content.components.filter((c) => c.type === 'text').length <= 2);
+  assert.doesNotThrow(() => validateWidgetContent(content));
+};
 
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
+test('the content: four tiles bound to real features, one status list, no button by default', async (t) => {
+  const w = await world(t);
+  const { data } = await show(w);
+  const { content } = data;
+  budget(content);
+  const known = new Set(device(w).features.map((f) => f.external_id));
+  const tiles = content.components.filter((c) => c.type === 'value');
+  assert.equal(tiles.length, 4);
+  for (const tile of tiles) {
+    assert.ok(known.has(tile.device_feature), tile.device_feature);
   }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+  const status = content.components.find((c) => c.type === 'status');
+  assert.deepEqual(
+    status.items.map((item) => [item.label, item.value]),
+    [
+      ['vcontrold', 'Connecté'],
+      ['Brûleur', 'En marche'],
+      ['Mode', 'Chauffage et eau chaude'],
+      ['Heures brûleur', '8123.5 h'],
+      ['Consigne eau chaude', '50 °C'],
+      ['Consigne ambiante', '20 °C'],
+    ],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
+  assert.equal(content.components.filter((c) => c.type === 'button').length, 0);
+  assert.equal(tiles[0].device_feature, featureId(w, 'outdoor_temperature'));
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
+test('the language of the dashboard, not the one of the configuration', async (t) => {
+  const w = await world(t);
+  const { data } = await show(w, {}, 'de');
+  assert.equal(data.content.components[0].label, 'Außen');
 });
 
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+test('writing allowed: the hot water buttons, hidden by the setting', async (t) => {
+  const w = await world(t, { allow_write: true });
+  const buttons = (content) => content.components.filter((c) => c.type === 'button');
+  const { data } = await show(w);
+  budget(data.content);
+  assert.deepEqual(
+    buttons(data.content).map((b) => b.action.key),
+    ['hot_water_down', 'hot_water_up'],
   );
+  const hidden = await show(w, { show_controls: false });
+  assert.equal(buttons(hidden.data.content).length, 0);
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('the buttons write the setpoint, in green; refusals in red', async (t) => {
+  const w = await world(t, { allow_write: true });
+  const settings = { device: device(w).external_id };
+  const up = await w.fake.widgetAction('boiler', 'hot_water_up', {}, { settings });
+  assert.equal(up.success, true);
+  assert.equal(up.data.message.fr, 'Consigne eau chaude : 51 °C.');
+  assert.equal(w.fake.lastState(featureId(w, 'hot_water_setpoint')), 51);
+  w.vcontrold.refusing.add('setTempWWsoll');
+  const refused = await w.fake.widgetAction('boiler', 'hot_water_down', {}, { settings });
+  assert.equal(refused.success, false);
+  assert.equal(refused.error.fr, MESSAGES.writeFailed.fr);
+  const unknown = await w.fake.widgetAction('boiler', 'nope', {}, { settings });
+  assert.equal(unknown.success, false);
+});
+
+test('the buttons stop at the bounds, and refuse while writing is off', async (t) => {
+  const w = await world(t, { allow_write: true });
+  const settings = { device: device(w).external_id };
+  w.vcontrold.boiler.commands.getTempWWsoll[1] = '60.000000 Grad Celsius';
+  await w.fake.configUpdated({ ...w.config, allow_write: true });
+  const limit = await w.fake.widgetAction('boiler', 'hot_water_up', {}, { settings });
+  assert.equal(limit.success, false);
+  assert.equal(limit.error.fr, MESSAGES.setpointLimit.fr);
+  await w.fake.configUpdated({ ...w.config, allow_write: false });
+  const off = await w.fake.widgetAction('boiler', 'hot_water_down', {}, { settings });
+  assert.equal(off.success, false);
+  assert.equal(off.error.en, MESSAGES.writeDisabled.en);
+});
+
+test('no device picked, or not configured: a sentence', async (t) => {
+  const w = await world(t);
+  const none = await w.fake.widgetGet('boiler', { settings: {}, language: 'es' });
+  assert.equal(none.data.content.components[0].text, MESSAGES.pickDevice.es);
+  await w.fake.configUpdated({ ...w.config, host: '' });
+  const unset = await show(w);
+  assert.equal(unset.data.content.components[0].text, MESSAGES.notConfigured.fr);
 });
