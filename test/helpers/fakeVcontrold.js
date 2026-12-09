@@ -89,10 +89,16 @@ export async function startFakeVcontrold(boiler = kw2Boiler()) {
       if (!state.boiler.commands[parameter]) {
         return `ERR: command ${parameter} unknown\n`;
       }
-      const unit = state.noUnit.has(parameter)
-        ? ''
-        : '\tUnit: Temperatur 1Byte ganzzahlig (UTI)\n\t  Type: uchar\n';
-      return `${parameter}: SEND 41 05 00 01 63 00 01\n${unit}`;
+      if (parameter === 'setTempWWsoll' && !state.noUnit.has(parameter)) {
+        return REAL.detail.setTempWWsoll;
+      }
+      // Without <unit>, the send line has a bare SEND BYTES, but the reply's
+      // SetReturnStatus unit is still listed.
+      const unit = state.noUnit.has(parameter) ? '' : ' UTI';
+      return (
+        `${parameter}: SEND 00 02 23 06 01;SEND BYTES${unit};RECV 1 SR\n` +
+        '\tUnit: SetReturnStatus (SR)\n\t  Type: enum\n'
+      );
     }
     const known = state.boiler.commands[command];
     if (!known) {

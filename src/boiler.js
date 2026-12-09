@@ -227,7 +227,11 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
     for (const entry of Object.values(roles)) {
       if (entry.setter) {
         const detail = await session.run(`detail ${entry.setter}`);
-        if (errorOf(detail) || !/^\s*Unit:/m.test(detail)) {
+        // `SEND BYTES UTI`: the parameter goes through a unit. A bare `SEND BYTES`
+        // sends it raw; the `Unit:` lines alone prove nothing, the reply's
+        // SetReturnStatus unit is listed too.
+        const send = detail.split('\n').find((line) => line.startsWith(`${entry.setter}:`)) ?? '';
+        if (errorOf(detail) || !/SEND BYTES\s+\w/.test(send)) {
           logger.warn(`${entry.setter} has no unit in vito.xml: not written from Gladys`);
           entry.setter = null;
         }

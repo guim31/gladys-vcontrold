@@ -13,5 +13,8 @@
     "readTimeout": "ERR: <RECV: read timeout\n>FRAMER: read failure 1\nError in send, terminating\nError executing getTempKist\n",
     "openFailed": "ERR: <RECV: read timeout\n>FRAMER: close read failure for ack\n>FRAMER: could not set start condition\nError opening 127.0.0.1:6578\n"
   },
-  "quit": "good bye!\n"
+  "quit": "good bye!\n",
+  "detail": {
+    "setTempWWsoll": "setTempWWsoll: SEND 00 02 63 00 01;SEND BYTES UTI;RECV 1 SR\n\tUnit: Temperatur 1Byte ganzzahlig (UTI)\n\t  Type: uchar\n\t  Get-Calc: V\n\t                                    Set-Calc: V\n\t Einheit: Grad Celsius\n\tUnit: SetReturnStatus (SR)\n\t  Type: enum\n\t  Get-Calc: (null)\n\t                                    Set-Calc: (null)\n\t Einheit: (null)\n\t  Enum Bytes: 00 Text: OK\n\t  Enum Bytes: 05 Text: SYNC (NOT OK)\n\t  Enum Bytes: <default> Text: NOT OK\n"
+  }
 }
