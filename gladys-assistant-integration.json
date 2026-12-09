@@ -1,177 +1,478 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Viessmann vcontrold",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Viessmann boilers read locally through vcontrold (Optolink): temperatures, burner, setpoints.",
+    "fr": "Chaudières Viessmann lues en local via vcontrold (Optolink) : températures, brûleur, consignes.",
+    "de": "Viessmann-Kessel lokal über vcontrold (Optolink): Temperaturen, Brenner, Sollwerte.",
+    "es": "Calderas Viessmann leídas en local con vcontrold (Optolink): temperaturas, quemador, consignas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-vcontrold:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-vcontrold/main/cover.png",
+  "categories": ["climate"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your vcontrold server",
+        "fr": "Votre serveur vcontrold",
+        "de": "Dein vcontrold-Server",
+        "es": "Su servidor vcontrold"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "vcontrold (openv project) talks to the boiler through an Optolink adapter, usually on a Raspberry Pi, and answers on TCP port 3002. Enter its address: Gladys reads the boiler in local, without the Viessmann cloud. The documentation explains how to check vcontrold first.",
+        "fr": "vcontrold (projet openv) dialogue avec la chaudière par un adaptateur Optolink, souvent sur un Raspberry Pi, et répond sur le port TCP 3002. Indiquez son adresse : Gladys lit la chaudière en local, sans le cloud Viessmann. La documentation explique comment vérifier vcontrold d'abord.",
+        "de": "vcontrold (Projekt openv) spricht über einen Optolink-Adapter mit dem Kessel, meist auf einem Raspberry Pi, und antwortet auf TCP-Port 3002. Gib seine Adresse ein: Gladys liest den Kessel lokal, ohne die Viessmann-Cloud. Die Dokumentation erklärt, wie du vcontrold vorher prüfst.",
+        "es": "vcontrold (proyecto openv) se comunica con la caldera mediante un adaptador Optolink, a menudo en una Raspberry Pi, y responde en el puerto TCP 3002. Indique su dirección: Gladys lee la caldera en local, sin la nube de Viessmann. La documentación explica cómo comprobar vcontrold antes."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/openv/vcontrold",
+          "label": {
+            "en": "vcontrold on GitHub",
+            "fr": "vcontrold sur GitHub",
+            "de": "vcontrold auf GitHub",
+            "es": "vcontrold en GitHub"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "vcontrold address",
+        "fr": "Adresse de vcontrold",
+        "de": "Adresse von vcontrold",
+        "es": "Dirección de vcontrold"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "IP address or host name of the machine running vcontrold.",
+        "fr": "Adresse IP ou nom de la machine où tourne vcontrold.",
+        "de": "IP-Adresse oder Hostname des Rechners, auf dem vcontrold läuft.",
+        "es": "Dirección IP o nombre del equipo donde se ejecuta vcontrold."
+      },
+      "placeholder": {
+        "en": "e.g. raspberrypi.local",
+        "fr": "ex. raspberrypi.local",
+        "de": "z. B. raspberrypi.local",
+        "es": "p. ej. raspberrypi.local"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
+      "key": "port",
       "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "label": {
+        "en": "Port",
+        "fr": "Port",
+        "de": "Port",
+        "es": "Puerto"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "TCP port of vcontrold (<port> in vcontrold.xml), 3002 by default.",
+        "fr": "Port TCP de vcontrold (<port> de vcontrold.xml), 3002 par défaut.",
+        "de": "TCP-Port von vcontrold (<port> in vcontrold.xml), Standard 3002.",
+        "es": "Puerto TCP de vcontrold (<port> de vcontrold.xml), 3002 por defecto."
+      },
+      "required": false,
+      "default": 3002,
+      "min": 1,
+      "max": 65535
     },
     {
-      "key": "unit",
+      "key": "poll_interval",
+      "type": "number",
+      "label": {
+        "en": "Refresh interval (minutes)",
+        "fr": "Intervalle de rafraîchissement (minutes)",
+        "de": "Aktualisierungsintervall (Minuten)",
+        "es": "Intervalo de actualización (minutos)"
+      },
+      "description": {
+        "en": "How often the boiler is read. Each read keeps the Optolink busy a moment.",
+        "fr": "Fréquence de lecture de la chaudière. Chaque lecture occupe l'Optolink un instant.",
+        "de": "Wie oft der Kessel gelesen wird. Jede Abfrage belegt den Optolink kurz.",
+        "es": "Frecuencia de lectura de la caldera. Cada lectura ocupa el Optolink un momento."
+      },
+      "required": false,
+      "default": 2,
+      "min": 1,
+      "max": 60
+    },
+    {
+      "key": "default_commands",
+      "type": "boolean",
+      "label": {
+        "en": "Read the usual values",
+        "fr": "Lire les valeurs usuelles",
+        "de": "Übliche Werte lesen",
+        "es": "Leer los valores habituales"
+      },
+      "description": {
+        "en": "Temperatures, burner, mode and setpoints, under their usual vito.xml names (getTempA, getTempKist…).",
+        "fr": "Températures, brûleur, mode et consignes, sous leurs noms usuels de vito.xml (getTempA, getTempKist…).",
+        "de": "Temperaturen, Brenner, Betriebsart und Sollwerte unter ihren üblichen vito.xml-Namen (getTempA, getTempKist…).",
+        "es": "Temperaturas, quemador, modo y consignas, con sus nombres habituales de vito.xml (getTempA, getTempKist…)."
+      },
+      "required": false,
+      "default": true
+    },
+    {
+      "key": "extra_commands",
+      "type": "string",
+      "label": {
+        "en": "Extra commands",
+        "fr": "Commandes supplémentaires",
+        "de": "Zusätzliche Befehle",
+        "es": "Comandos adicionales"
+      },
+      "description": {
+        "en": "Other read commands of your vito.xml, separated by commas. \"List the commands\" shows them.",
+        "fr": "Autres commandes de lecture de votre vito.xml, séparées par des virgules. « Lister les commandes » les affiche.",
+        "de": "Weitere Lesebefehle deiner vito.xml, durch Kommas getrennt. „Befehle auflisten“ zeigt sie.",
+        "es": "Otros comandos de lectura de su vito.xml, separados por comas. «Listar los comandos» los muestra."
+      },
+      "placeholder": {
+        "en": "e.g. getTempAbgas, getVolStrom",
+        "fr": "ex. getTempAbgas, getVolStrom",
+        "de": "z. B. getTempAbgas, getVolStrom",
+        "es": "p. ej. getTempAbgas, getVolStrom"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "allow_write",
+      "type": "boolean",
+      "label": {
+        "en": "Allow changing the setpoints",
+        "fr": "Autoriser la modification des consignes",
+        "de": "Sollwerte ändern erlauben",
+        "es": "Permitir cambiar las consignas"
+      },
+      "description": {
+        "en": "Off by default. On: hot water (10 to 60 °C) and room (10 to 30 °C) setpoints can be set from Gladys.",
+        "fr": "Désactivé par défaut. Activé : consignes eau chaude (10 à 60 °C) et ambiante (10 à 30 °C) réglables depuis Gladys.",
+        "de": "Standardmäßig aus. An: Warmwasser- (10 bis 60 °C) und Raumsollwert (10 bis 30 °C) aus Gladys einstellbar.",
+        "es": "Desactivado por defecto. Activado: consignas de agua caliente (10 a 60 °C) y ambiente (10 a 30 °C) desde Gladys."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "language",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Language of names and texts",
+        "fr": "Langue des noms et des textes",
+        "de": "Sprache der Namen und Texte",
+        "es": "Idioma de nombres y textos"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Names of the features (fixed once the device is added), modes, messages.",
+        "fr": "Noms des fonctionnalités (figés une fois l'appareil ajouté), modes, messages.",
+        "de": "Namen der Funktionen (fest, sobald das Gerät hinzugefügt ist), Betriebsarten, Meldungen.",
+        "es": "Nombres de las funciones (fijos una vez añadido el dispositivo), modos, mensajes."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     },
     {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "list_commands",
+      "label": {
+        "en": "List the commands",
+        "fr": "Lister les commandes",
+        "de": "Befehle auflisten",
+        "es": "Listar los comandos"
+      },
+      "timeout_seconds": 30
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "connection_lost",
+      "label": {
+        "en": "Boiler unreachable",
+        "fr": "Chaudière injoignable",
+        "de": "Kessel nicht erreichbar",
+        "es": "Caldera inaccesible"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "Two reads in a row failed: vcontrold does not answer, or the Optolink no longer reads the boiler.",
+        "fr": "Deux lectures de suite ont échoué : vcontrold ne répond plus, ou l'Optolink ne lit plus la chaudière.",
+        "de": "Zwei Abfragen nacheinander sind fehlgeschlagen: vcontrold antwortet nicht oder der Optolink liest den Kessel nicht mehr.",
+        "es": "Dos lecturas seguidas fallaron: vcontrold no responde o el Optolink ya no lee la caldera."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Boiler",
+            "fr": "Chaudière",
+            "de": "Kessel",
+            "es": "Caldera"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "reason",
+          "type": "select",
+          "label": {
+            "en": "Cause",
+            "fr": "Cause",
+            "de": "Ursache",
+            "es": "Causa"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "vcontrold",
+              "label": {
+                "en": "vcontrold does not answer",
+                "fr": "vcontrold ne répond pas",
+                "de": "vcontrold antwortet nicht",
+                "es": "vcontrold no responde"
+              }
+            },
+            {
+              "value": "optolink",
+              "label": {
+                "en": "Optolink does not read",
+                "fr": "L'Optolink ne lit pas",
+                "de": "Optolink liest nicht",
+                "es": "El Optolink no lee"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "reason",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Cause",
+            "fr": "Cause",
+            "de": "Ursache",
+            "es": "Causa"
+          }
+        }
+      ]
+    },
+    {
+      "key": "connection_restored",
+      "label": {
+        "en": "Boiler readable again",
+        "fr": "Chaudière à nouveau lisible",
+        "de": "Kessel wieder lesbar",
+        "es": "Caldera legible de nuevo"
+      },
+      "description": {
+        "en": "The boiler answers again after being unreachable (outage duration in the variables).",
+        "fr": "La chaudière répond de nouveau après avoir été injoignable (durée de la coupure en variable).",
+        "de": "Der Kessel antwortet wieder, nachdem er nicht erreichbar war (Dauer des Ausfalls als Variable).",
+        "es": "La caldera responde de nuevo tras estar inaccesible (duración del corte en las variables)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Boiler",
+            "fr": "Chaudière",
+            "de": "Kessel",
+            "es": "Caldera"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "down_minutes",
+          "type": "number",
+          "label": {
+            "en": "Outage (minutes)",
+            "fr": "Coupure (minutes)",
+            "de": "Ausfall (Minuten)",
+            "es": "Corte (minutos)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "read_command",
+      "label": {
+        "en": "Read a boiler value",
+        "fr": "Lire une valeur de la chaudière",
+        "de": "Kesselwert lesen",
+        "es": "Leer un valor de la caldera"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Runs one read command of vcontrold (getTempAbgas…) and gives its value to the next actions.",
+        "fr": "Lance une commande de lecture de vcontrold (getTempAbgas…) et passe sa valeur aux actions suivantes.",
+        "de": "Führt einen Lesebefehl von vcontrold aus (getTempAbgas…) und gibt den Wert an die nächsten Aktionen.",
+        "es": "Ejecuta un comando de lectura de vcontrold (getTempAbgas…) y pasa su valor a las acciones siguientes."
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "key": "command",
+          "type": "string",
+          "label": {
+            "en": "Command",
+            "fr": "Commande",
+            "de": "Befehl",
+            "es": "Comando"
+          },
+          "placeholder": {
+            "en": "e.g. getTempAbgas",
+            "fr": "ex. getTempAbgas",
+            "de": "z. B. getTempAbgas",
+            "es": "p. ej. getTempAbgas"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "value",
+          "type": "number",
+          "label": {
+            "en": "Value",
+            "fr": "Valeur",
+            "de": "Wert",
+            "es": "Valor"
+          }
+        },
+        {
+          "key": "text",
+          "type": "string",
+          "label": {
+            "en": "Value with unit",
+            "fr": "Valeur avec unité",
+            "de": "Wert mit Einheit",
+            "es": "Valor con unidad"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "string",
+          "label": {
+            "en": "Unit",
+            "fr": "Unité",
+            "de": "Einheit",
+            "es": "Unidad"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "boiler",
+      "label": {
+        "en": "Boiler",
+        "fr": "Chaudière",
+        "de": "Kessel",
+        "es": "Caldera"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Temperatures, burner, mode and setpoints of a Viessmann boiler.",
+        "fr": "Températures, brûleur, mode et consignes d'une chaudière Viessmann.",
+        "de": "Temperaturen, Brenner, Betriebsart und Sollwerte eines Viessmann-Kessels.",
+        "es": "Temperaturas, quemador, modo y consignas de una caldera Viessmann."
+      },
+      "icon": "thermometer",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Boiler",
+            "fr": "Chaudière",
+            "de": "Kessel",
+            "es": "Caldera"
+          },
+          "required": true
+        },
+        {
+          "key": "show_controls",
+          "type": "boolean",
+          "label": {
+            "en": "Show the hot water buttons",
+            "fr": "Afficher les boutons eau chaude",
+            "de": "Warmwasser-Tasten anzeigen",
+            "es": "Mostrar los botones de agua caliente"
+          },
+          "description": {
+            "en": "−1 / +1 °C on the hot water setpoint, when writing is allowed.",
+            "fr": "−1 / +1 °C sur la consigne eau chaude, si l'écriture est autorisée.",
+            "de": "−1 / +1 °C am Warmwasser-Sollwert, wenn Schreiben erlaubt ist.",
+            "es": "−1 / +1 °C en la consigna de agua caliente, si la escritura está permitida."
+          },
+          "default": true
+        }
+      ],
+      "action_timeout_seconds": 60
     }
   ]
 }

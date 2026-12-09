@@ -1,0 +1,17 @@
+{
+  "_source": "Captured on 2026-12-09 from vcontrold built from openv/vcontrold (master) with its xml/300 example files (GPL-3.0-or-later), talking P300 to the vsim simulator of the same repository. 'commands' is an excerpt (the full list has 197 lines).",
+  "device": "VScotHO1 (ID=20CB) (Protocol=P300)\n",
+  "version": "Version: unknown\n",
+  "commands": "getTempAbgas: Ermittle die Abgastemperatur in Grad C\ngetBrennerStatus: Ermittle den Brennerstatus\ngetTempVListM1: Ermittle die Vorlauftemperatur M1 in Grad C\nget: Testabfrage, Adresse eingeben\ngetTempA: Ermittle die Aussentemperatur in Grad C\ngetTempAtp: Ermittle die Aussentemperatur in Grad C (Tiefpass)\ngetTempWWist: Ermittle die Warmwassertemperatur in Grad C\ngetTempWWsoll: Ermittle die Warmwassersolltemperatur in Grad C\nsetTempWWsoll: Setze die Warmwassersolltemperatur in Grad C\ngetTempKist: Ermittle die Kesseltemperatur in Grad C\ngetVolStrom: Ermittle den Volumenstrom l/h des Heizkreises\ngetBrennerStarts: Ermittle die Brennerstarts\nsetBrennerStarts: Setze die Brennerstarts\ngetBrennerStunden1: Ermittle die Brennerstunden Stufe 1\ngetTempRaumNorSollM1: Ermittle die Raumsolltemperatur normal M1 in Grad C\nsetTempRaumNorSollM1: Setze die Raumsolltemperatur normal M1 in Grad C\ngetBetriebArtM1: Betriebsart M1\ngetError0: Ermittle Fehlerhistory Eintrag 1\n",
+  "replies": {
+    "getTempA": "26.299999 Grad Celsius\n",
+    "getTempAtp": "26.299999 Grad Celsius\n",
+    "getTempWWist": "0.000000 Grad Celsius\n"
+  },
+  "errors": {
+    "unknown": "ERR: command unknown\n",
+    "readTimeout": "ERR: <RECV: read timeout\n>FRAMER: read failure 1\nError in send, terminating\nError executing getTempKist\n",
+    "openFailed": "ERR: <RECV: read timeout\n>FRAMER: close read failure for ack\n>FRAMER: could not set start condition\nError opening 127.0.0.1:6578\n"
+  },
+  "quit": "good bye!\n"
+}
