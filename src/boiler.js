@@ -57,10 +57,16 @@ export class ActionFailure extends Error {
   }
 }
 
+/** The trigger reason of a client error: vcontrold itself, or the boiler behind it. */
+const reasonOf = (err) => (err.kind === ERROR_KIND.COMMAND ? REASON.OPTOLINK : REASON.VCONTROLD);
+
 /** The connection status message of a client error. */
 function messageOf(err) {
   if (err.kind === ERROR_KIND.PROTOCOL) {
     return MESSAGES.notVcontrold;
+  }
+  if (err.kind === ERROR_KIND.COMMAND) {
+    return MESSAGES.optolink; // vcontrold answered ERR: and closed the session
   }
   return MESSAGES.unreachable;
 }
@@ -319,7 +325,7 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
       if (gen !== generation) {
         return false; // a newer configuration is being discovered
       }
-      await failed(REASON.VCONTROLD, messageOf(err), `Discovery failed: ${err.message}`);
+      await failed(reasonOf(err), messageOf(err), `Discovery failed: ${err.message}`);
       return false;
     }
     if (gen !== generation) {
@@ -375,7 +381,7 @@ export function createBoiler({ gladys, client, store, getConfig, now = () => Dat
         throw err;
       }
       lastRefreshAt = now();
-      await failed(REASON.VCONTROLD, messageOf(err), `Refresh failed: ${err.message}`);
+      await failed(reasonOf(err), messageOf(err), `Refresh failed: ${err.message}`);
       return false;
     }
     lastRefreshAt = now();

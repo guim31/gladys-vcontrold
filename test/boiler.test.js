@@ -348,3 +348,13 @@ test('an extra command printed with decimals stays a text, even when whole', asy
   await w.gladys.connect();
   assert.equal(featureOf(w, 'cmd_getVolStrom').type, 'text');
 });
+
+test('vcontrold closing the session after ERR: is the boiler side, not vcontrold down', async (t) => {
+  const w = await world(t);
+  await addBoiler(w);
+  w.vcontrold.closing.add('getTempKist');
+  await cycle(w);
+  await cycle(w);
+  assert.deepEqual(w.fake.connectionStatus.message, MESSAGES.optolink);
+  assert.equal(w.fake.sceneEvents.at(-1).data.reason, 'optolink');
+});
