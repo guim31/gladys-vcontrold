@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
 ### Added
 
 - Viessmann boilers read in local through vcontrold (Optolink): outdoor,
@@ -26,3 +28,6 @@ the notes of the version's GitHub Release.
   readable again"; scene action "Read a boiler value".
 - Actions "Test the connection" and "List the commands".
 - English, French, German and Spanish texts and documentation.
+
+[Unreleased]: https://github.com/guim31/gladys-vcontrold/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-vcontrold/releases/tag/v1.0.0
